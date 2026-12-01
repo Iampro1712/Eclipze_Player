@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://iampro1712.github.io/Eclipze_Player/sitemap.xml

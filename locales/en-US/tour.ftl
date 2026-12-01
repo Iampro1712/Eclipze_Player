@@ -1,0 +1,29 @@
+### The welcome tour, shown on the first launch.
+
+tour-welcome-title = Welcome to Eclipze
+tour-welcome-body = A quick look at the parts that matter, so you can get straight to the music. It takes under a minute.
+tour-nav-title = Find your way around
+tour-nav-body = Home has picks made for you, Explore has new releases, charts and moods, and Library keeps your playlists, songs, albums and downloads. Listen together plays the same music with friends, in sync.
+tour-search-title = Search anything
+tour-search-body = Songs, artists, albums and podcasts, or paste a YouTube Music link. The headphones at its end recognize the song playing around you. Ctrl+F jumps here.
+tour-account-title = Your account
+tour-account-body = Sign in with YouTube Music to bring your playlists, likes and history. You can manage your account here at any time.
+tour-playlists-title = Your playlists, close at hand
+tour-playlists-body = Once you're signed in, your playlists show here. Double-click one to play it, or drag songs onto it to add them.
+tour-bar-title = The player bar
+tour-bar-body = Play, pause, skip, shuffle, repeat and change the volume. Click the artwork or an empty part of the bar to open Now playing.
+tour-tools-title = Lyrics, queue and more
+tour-tools-body = Open the synced lyrics (L), see what's up next in the queue, switch to the mini player or open Now playing.
+tour-settings-title = Make it yours
+tour-settings-body = Settings has themes, language, audio quality, downloads and keyboard shortcuts. You can watch this tour again from Settings › About.
+tour-done-title = You're all set
+tour-done-body = Press Ctrl+K at any time to open the command palette and go anywhere fast. Enjoy your music!
+tour-step = Step { $step } of { $count }
+tour-skip = Skip tour
+tour-start = Show me
+tour-next = Next
+tour-back = Back
+tour-finish = Start listening
+tour-replay-title = Welcome tour
+tour-replay-desc = The short walk through the player shown on the first launch.
+tour-replay = Show again

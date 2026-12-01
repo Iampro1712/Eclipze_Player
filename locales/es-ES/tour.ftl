@@ -1,0 +1,29 @@
+### The welcome tour, shown on the first launch.
+
+tour-welcome-title = Te damos la bienvenida a Eclipze
+tour-welcome-body = Un repaso rápido por lo importante para que vayas directo a la música. Tarda menos de un minuto.
+tour-nav-title = Muévete por la app
+tour-nav-body = En Inicio tienes recomendaciones para ti, en Explorar novedades, listas y géneros, y en Biblioteca tus playlists, canciones, álbumes y descargas. Con Escuchar juntos compartes la misma música con tus amigos, sincronizada.
+tour-search-title = Busca lo que quieras
+tour-search-body = Canciones, artistas, álbumes y podcasts, o pega un enlace de YouTube Music. Los auriculares del final reconocen la canción que suena a tu alrededor. Con Ctrl+F llegas aquí.
+tour-account-title = Tu cuenta
+tour-account-body = Inicia sesión con YouTube Music para traer tus playlists, tus Me gusta y tu historial. Desde aquí gestionas tu cuenta cuando quieras.
+tour-playlists-title = Tus playlists, a mano
+tour-playlists-body = Con la sesión iniciada, tus playlists aparecen aquí. Haz doble clic en una para reproducirla o arrastra canciones encima para añadirlas.
+tour-bar-title = La barra de reproducción
+tour-bar-body = Reproduce, pausa, salta, mezcla, repite y ajusta el volumen. Haz clic en la portada o en una zona vacía de la barra para abrir Reproducción en curso.
+tour-tools-title = Letras, cola y más
+tour-tools-body = Abre las letras sincronizadas (tecla L), mira lo que viene en la cola, cambia al minirreproductor o abre Reproducción en curso.
+tour-settings-title = Hazlo a tu manera
+tour-settings-body = En Ajustes tienes temas, idioma, calidad de audio, descargas y atajos de teclado. Puedes volver a ver este recorrido en Ajustes › Acerca de.
+tour-done-title = ¡Todo listo!
+tour-done-body = Pulsa Ctrl+K cuando quieras para abrir la paleta de comandos e ir a cualquier sitio al instante. ¡Disfruta tu música!
+tour-step = Paso { $step } de { $count }
+tour-skip = Saltar recorrido
+tour-start = Empezar
+tour-next = Siguiente
+tour-back = Atrás
+tour-finish = A escuchar
+tour-replay-title = Recorrido de bienvenida
+tour-replay-desc = El breve repaso del reproductor que se muestra la primera vez que abres la app.
+tour-replay = Ver de nuevo
