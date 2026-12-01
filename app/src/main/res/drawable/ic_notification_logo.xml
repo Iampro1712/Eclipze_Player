@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Icono pequeño de las notificaciones: la media luna de Eclipze. El sistema solo usa el canal
+  alfa, así que va en blanco opaco. Ampliada para llenar la caja de 22x22 dentro de 24x24.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <group
+        android:pivotX="128"
+        android:pivotY="128"
+        android:scaleX="1.5"
+        android:scaleY="1.5">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M112.43,57.72 A72,72 0 1,0 194.33,155.98 A64,64 0 1,1 112.43,57.72 Z" />
+    </group>
+</vector>

@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  El eclipse de Eclipze, traducido de su icono de escritorio (app.svg, 256x256): un disco con
+  degradado violeta→rosa tapado por un círculo del color del fondo, y un aro tenue alrededor.
+  Aquí el disco tapado es directamente la media luna (sin el círculo negro encima), para que
+  el icono funcione sobre cualquier fondo. Escalado al 0,85 para que el aro quepa en la zona
+  segura de los iconos adaptativos (radio 33 dp de 54).
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="256"
+    android:viewportHeight="256">
+    <group
+        android:pivotX="128"
+        android:pivotY="128"
+        android:scaleX="0.85"
+        android:scaleY="0.85">
+        <path
+            android:fillAlpha="0"
+            android:pathData="M38,128 a90,90 0 1,0 180,0 a90,90 0 1,0 -180,0 Z"
+            android:strokeAlpha="0.35"
+            android:strokeWidth="4">
+            <aapt:attr name="android:strokeColor">
+                <gradient
+                    android:endX="218"
+                    android:endY="218"
+                    android:startX="38"
+                    android:startY="38"
+                    android:type="linear">
+                    <item android:color="#A78BFA" android:offset="0" />
+                    <item android:color="#EC4899" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M112.43,57.72 A72,72 0 1,0 194.33,155.98 A64,64 0 1,1 112.43,57.72 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:endX="200"
+                    android:endY="200"
+                    android:startX="56"
+                    android:startY="56"
+                    android:type="linear">
+                    <item android:color="#A78BFA" android:offset="0" />
+                    <item android:color="#EC4899" android:offset="1" />
+                </gradient>
+            </aapt:attr>
+        </path>
+    </group>
+</vector>

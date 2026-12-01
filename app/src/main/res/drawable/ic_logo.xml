@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  La marca de Eclipze dentro de la app (inicio, bienvenida, Replay): la media luna en blanco,
+  que quien la dibuja tiñe. Se conserva la caja de 730x484 de la marca anterior, que es la
+  proporción con la que la dibujan todas las pantallas, con la media luna centrada.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="28dp"
+    android:height="18dp"
+    android:viewportWidth="730"
+    android:viewportHeight="484">
+    <group
+        android:scaleX="3.05"
+        android:scaleY="3.05"
+        android:translateX="-16.3"
+        android:translateY="-148.4">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M112.43,57.72 A72,72 0 1,0 194.33,155.98 A64,64 0 1,1 112.43,57.72 Z" />
+    </group>
+</vector>

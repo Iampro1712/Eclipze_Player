@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="lit" x1="90" y1="140" x2="380" y2="440" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#B98CFF"/>
+      <stop offset=".55" stop-color="#E05CC8"/>
+      <stop offset="1" stop-color="#FF5C8A"/>
+    </linearGradient>
+    <radialGradient id="label" cx=".35" cy=".35" r=".8">
+      <stop offset="0" stop-color="#FF7AB0"/><stop offset="1" stop-color="#9B5CFF"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(197.6 110.4) scale(70)">
+      <stop offset="0" stop-color="#FFF4FA"/><stop offset=".15" stop-color="#FFD3EC" stop-opacity=".75"/><stop offset=".45" stop-color="#FF9AD2" stop-opacity=".22"/><stop offset="1" stop-color="#FF8AC8" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="cut"><rect width="512" height="512" fill="#fff"/><circle cx="300" cy="220" r="150" fill="#000"/></mask>
+  </defs>
+  <!-- luz: el disco iluminado, recortado por el vinilo -->
+  <circle cx="236" cy="276" r="170" fill="url(#lit)" mask="url(#cut)"/>
+  <!-- el vinilo que eclipsa -->
+  <g class="vinyl">
+    <circle cx="300" cy="220" r="146" fill="#14111C" stroke="#fff" stroke-opacity=".09" stroke-width="2"/>
+    <g fill="none" stroke="#fff" stroke-opacity=".07" stroke-width="2">
+      <circle cx="300" cy="220" r="128"/><circle cx="300" cy="220" r="112"/><circle cx="300" cy="220" r="96"/><circle cx="300" cy="220" r="80"/><circle cx="300" cy="220" r="64"/>
+    </g>
+    <path d="M300 220 m-128 0 a128 128 0 0 1 90 -122" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="300" cy="220" r="38" fill="url(#label)"/>
+    <circle cx="300" cy="220" r="7" fill="#14111C"/>
+  </g>
+  <!-- anillo de diamante: el destello del contacto -->
+  <circle cx="197.6" cy="110.4" r="70" fill="url(#glow)"/>
+  <path d="M197.6 62 C201 100 206 106 246 110.4 C206 115 201 121 197.6 159 C194 121 189 115 149 110.4 C189 106 194 100 197.6 62Z" fill="#FFF7FB"/>
+</svg>
