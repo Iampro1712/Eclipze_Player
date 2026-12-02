@@ -57,7 +57,7 @@ cat > "$pkg/DEBIAN/control" <<EOF
 Package: eclipze
 Version: $epoch$debver
 Architecture: $arch
-Maintainer: grapedjuice <82706397+grapedjuice@users.noreply.github.com>
+Maintainer: Iampro1712 <87549556+Iampro1712@users.noreply.github.com>
 Installed-Size: $(du -sk "$pkg/usr" | cut -f1)
 Depends: $depends
 Recommends: pulseaudio-utils
