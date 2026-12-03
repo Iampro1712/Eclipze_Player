@@ -806,7 +806,7 @@ mod mac {
 
     use objc2::MainThreadMarker;
     use objc2_app_kit::{NSView, NSWindow, NSWindowButton, NSWindowStyleMask, NSWindowTitleVisibility};
-    use objc2_foundation::{NSPoint, NSString, NSUserDefaults};
+    use objc2_foundation::{NSPoint, NSRect, NSSize, NSString, NSUserDefaults};
 
     static VIEW: AtomicPtr<std::ffi::c_void> = AtomicPtr::new(std::ptr::null_mut());
 
@@ -865,9 +865,20 @@ mod mac {
         if dx.abs() < 0.5 && down.abs() < 0.5 {
             return false;
         }
-        let o = holder.frame().origin;
-        let dy = if frame_view.isFlipped() { down } else { -down };
-        holder.setFrameOrigin(NSPoint::new(o.x + dx, o.y + dy));
+        // Taller downwards, its top kept at the window's: the buttons sit at its foot and
+        // go down with it. Moved down whole, its top edge showed as a thin line across
+        // the window (macOS 26 draws one there). Its left edge moves, its right stays.
+        // Never more than twice the row: if a macOS lays the buttons out otherwise and
+        // they don't follow, it stops there rather than growing on each look.
+        let f = holder.frame();
+        let tall = (f.size.height + down).clamp(at.size.height, 2.0 * center_y);
+        let grow = tall - f.size.height;
+        let y = if frame_view.isFlipped() { f.origin.y } else { f.origin.y - grow };
+        let rect = NSRect::new(NSPoint::new(f.origin.x + dx, y), NSSize::new(f.size.width - dx, tall));
+        if grow.abs() < 0.5 && dx.abs() < 0.5 {
+            return false;
+        }
+        holder.setFrame(rect);
         true
     }
 

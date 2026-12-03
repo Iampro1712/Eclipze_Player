@@ -73,9 +73,31 @@ impl Variant {
         Some(if img.width() == size { img } else { image::imageops::resize(&img, size, size, image::imageops::FilterType::Lanczos3) })
     }
 
+    /// The window's icon. On macOS it's the Dock's while the app runs (eframe puts it over
+    /// the bundle's), so there it sits on Apple's icon grid, as the Dock's other icons do:
+    /// the body 824 of 1024, clear all round. Filled to the edges it showed a size bigger.
     pub fn icon_data(&self) -> Option<egui::IconData> {
+        #[cfg(target_os = "macos")]
+        let img = self.dock_rgba()?;
+        #[cfg(not(target_os = "macos"))]
         let img = self.rgba(256)?;
         Some(egui::IconData { width: img.width(), height: img.height(), rgba: img.into_raw() })
+    }
+
+    /// The Dock's icon: the classic one drawn for the grid, with its shadow (see
+    /// `macos/make-icon.py`); the others set into the grid's margin.
+    #[cfg(target_os = "macos")]
+    fn dock_rgba(&self) -> Option<image::RgbaImage> {
+        if self.id == CLASSIC {
+            let img = image::load_from_memory(include_bytes!("../assets/icon/icon-macos.png")).ok()?.into_rgba8();
+            return Some(image::imageops::resize(&img, 512, 512, image::imageops::FilterType::Lanczos3));
+        }
+        let body = self.rgba(256)?;
+        let side = 256 * 1024 / 824;
+        let mut img = image::RgbaImage::new(side, side);
+        let at = i64::from((side - 256) / 2);
+        image::imageops::overlay(&mut img, &body, at, at);
+        Some(img)
     }
 }
 
