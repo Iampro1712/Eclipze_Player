@@ -357,14 +357,20 @@ jobs:
           HOLD_LATEST: ${{ vars.HOLD_LATEST }}
         run: |
           ls -l files
+          # A tag with a suffix (v0.5.0-beta) is a test build: a prerelease, never the
+          # latest, which the app's updater doesn't offer.
+          case "$GITHUB_REF_NAME" in
+            *-*) pre=true; latest=false ;;
+            *) pre=false; latest=$([ -n "$HOLD_LATEST" ] && echo false || echo true) ;;
+          esac
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" files/* --clobber
-            gh release edit "$GITHUB_REF_NAME" --draft=false --latest="$([ -n "$HOLD_LATEST" ] && echo false || echo true)"
+            gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease="$pre" --latest="$latest"
           else
             notes="docs/releases/$GITHUB_REF_NAME.md"
             if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
             gh release create "$GITHUB_REF_NAME" files/* --title "Eclipze ${GITHUB_REF_NAME#v} para escritorio" "$@" \
-              --latest="$([ -n "$HOLD_LATEST" ] && echo false || echo true)"
+              --prerelease="$pre" --latest="$latest"
           fi
 
   nightly:

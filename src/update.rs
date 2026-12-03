@@ -458,11 +458,15 @@ pub fn newer(a: &str, b: &str) -> bool {
         [2, 0, rest @ ..] => [0, 3, 4].iter().chain(rest).copied().collect(),
         n => n.to_vec(),
     };
+    // A test build (`0.5.0-beta`) comes before its version's release: a build "number" below any nightly's.
     let parse = |v: &str| {
         let v = v.trim_start_matches('v');
         match v.split_once(NIGHTLY) {
             Some((b, build)) => (base(b), Some(nums(build))),
-            None => (base(v), None),
+            None => match v.split_once('-') {
+                Some((b, _)) => (base(b), Some(Vec::new())),
+                None => (base(v), None),
+            },
         }
     };
     let cmp = |a: &[u64], b: &[u64]| {
@@ -471,8 +475,11 @@ pub fn newer(a: &str, b: &str) -> bool {
     let (a, b) = (parse(a), parse(b));
     match cmp(&a.0, &b.0) {
         Ordering::Equal => match (a.1, b.1) {
+            // A test build is older than the release and than a nightly.
+            (Some(x), Some(y)) if x.is_empty() || y.is_empty() => !x.is_empty() && y.is_empty(),
             (Some(x), Some(y)) => cmp(&x, &y).is_gt(),
-            (Some(_), None) => true,
+            (Some(x), None) => !x.is_empty(),
+            (None, Some(y)) => y.is_empty(),
             _ => false,
         },
         o => o.is_gt(),
@@ -1143,6 +1150,11 @@ name=io.github.iampro1712.Eclipze
         assert!(newer("v0.2.34-nightly.20261110.2", "0.2.34-nightly.20261110"));
         assert!(!newer("v0.2.34-nightly.20261110", "0.2.34-nightly.20261110"));
         assert!(newer("v0.2.35-nightly.20261101", "0.2.34-nightly.20261130"));
+        // A test build comes before its release, and after the one before.
+        assert!(newer("v0.5.0", "0.5.0-beta"));
+        assert!(!newer("v0.5.0-beta", "0.5.0"));
+        assert!(newer("v0.5.0-beta", "0.4.0"));
+        assert!(!newer("v0.5.0-beta", "0.5.0-beta"));
     }
 
     #[test]
