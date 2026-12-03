@@ -41,9 +41,12 @@ pub fn overlay(app: &mut App, ctx: &egui::Context, now: f64) {
     // One sheet the size of the window, coming up from its bottom edge. The player bar
     // stays over it (on its own layer, above this one), so it slides up behind the bar,
     // and around a floating bar it shows the whole way.
-    let sheet = screen.translate(vec2(0.0, screen.height() * (1.0 - t)));
+    // Or, where the cover flies up out of the bar's thumbnail, it stays put and fades in around it.
+    let fly = cover_flies(app);
+    let sheet = if fly { screen } else { screen.translate(vec2(0.0, screen.height() * (1.0 - t))) };
     // Its content, where it sits once the sheet is up: above the bar, moving with the sheet.
-    let content_h = if app.fullscreen { screen.height() } else { screen.height() - app.bar_height() };
+    // Now playing with its own controls has the whole window: the bar slides away.
+    let content_h = if app.fullscreen || app.np_independent() { screen.height() - if app.fullscreen { 0.0 } else { 8.0 } } else { screen.height() - app.bar_height() };
     let rect = Rect::from_min_size(sheet.min, vec2(sheet.width(), content_h));
     let look = app.look();
     let video_only = app.fullscreen && app.video_full;
@@ -57,9 +60,12 @@ pub fn overlay(app: &mut App, ctx: &egui::Context, now: f64) {
         .show(ctx, |ui| {
             let shown = sheet.intersect(screen);
             ui.set_clip_rect(shown.intersect(ui.clip_rect()));
+            if fly {
+                ui.multiply_opacity(sheet_fade(t));
+            }
             // A soft shadow over the page it's covering, so its top edge isn't a hard cut.
             // Once it's all the way up that's above the window.
-            if !app.fullscreen && t < 1.0 {
+            if !app.fullscreen && t < 1.0 && !fly {
                 let band = Rect::from_min_max(pos2(sheet.left(), sheet.top() - 28.0), pos2(sheet.right(), sheet.top()));
                 super::shell::vgradient(&ui.ctx().layer_painter(ui.layer_id()).with_clip_rect(screen), band, Color32::TRANSPARENT, theme::shade(0.3));
             }
@@ -643,6 +649,19 @@ fn np_content(app: &mut App, ui: &mut Ui, content: Rect, track: &crate::model::T
     let beside_cover = wide && layout == Layout::LyricsOnly && look.background.fullbleed(app.fullscreen);
     let centered = portrait || (lyrics_only && !beside_cover);
     let stacked_portrait = portrait && !lyrics_only;
+    // Now playing's own player: under the cover's title where there's a cover column, else
+    // along the bottom of the view, under the lyrics.
+    let own = app.np_independent();
+    let docked = own && (lyrics_only || corner || fs_corner);
+    let own_h = if own && !docked { OWN_PLAYER_H } else { 0.0 };
+    let content = if docked {
+        let strip = Rect::from_min_max(pos2(content.left(), content.bottom() - OWN_PLAYER_H + 16.0), content.max);
+        let w = strip.width().min(560.0);
+        own_player(app, ui, Rect::from_center_size(strip.center(), vec2(w, strip.height())), track);
+        content.with_max_y(content.bottom() - OWN_PLAYER_H)
+    } else {
+        content
+    };
     // Artwork alone: centered.
     let col_art = Rect::from_center_size(content.center(), vec2(content.width().min(content.height() * 0.9), content.height()));
     let np = &look.now_playing;
@@ -665,7 +684,7 @@ fn np_content(app: &mut App, ui: &mut Ui, content: Rect, track: &crate::model::T
             let px = (art_side(cs, col_alone, app.fullscreen, window_w) * ppp) as u32;
             let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(content));
             cui.multiply_opacity(art_vis);
-            cover_column(app, &mut cui, col_alone.translate(vec2(-slide * (1.0 - art_vis), 0.0)), track, no_lyrics, now, px, None);
+            cover_column(app, &mut cui, col_alone.translate(vec2(-slide * (1.0 - art_vis), 0.0)), track, no_lyrics, now, px, None, false);
         }
         if art_vis < 0.999 {
             let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(content));
@@ -683,7 +702,7 @@ fn np_content(app: &mut App, ui: &mut Ui, content: Rect, track: &crate::model::T
         if art_vis > 0.001 {
             let mut cui = ui.new_child(egui::UiBuilder::new().max_rect(content));
             cui.multiply_opacity(art_vis);
-            cover_column(app, &mut cui, col_alone.translate(vec2(-slide * (1.0 - art_vis), 0.0)), track, no_lyrics, now, px, None);
+            cover_column(app, &mut cui, col_alone.translate(vec2(-slide * (1.0 - art_vis), 0.0)), track, no_lyrics, now, px, None, false);
         } else {
             // Hidden behind the lyrics: have it loaded for when they're turned off.
             widgets::preload_cover(ui.ctx(), &track.thumbs, px);
@@ -694,12 +713,12 @@ fn np_content(app: &mut App, ui: &mut Ui, content: Rect, track: &crate::model::T
             if cover_side == Side::Right { Rect::from_min_max(content.min, pos2(content.right() - side, content.bottom())) } else { Rect::from_min_max(pos2(content.left() + side, content.top()), content.max) }
         } else if beside_cover { Rect::from_min_max(pos2(content.left() + content.width() * 0.46, content.top()), content.max) } else { content }
     } else if stacked_portrait {
-        let (col_panel, side_panel, card_panel) = portrait_panel(look, content, app.fullscreen);
+        let (col_panel, side_panel, card_panel) = portrait_panel(look, content, app.fullscreen, own_h);
         let side_alone = art_side(cs, col_alone, app.fullscreen, window_w);
         let col = Rect::from_min_max(col_alone.min.lerp(col_panel.min, glide), col_alone.max.lerp(col_panel.max, glide));
         let side_now = egui::lerp(side_alone..=side_panel, glide);
         let px = (side_alone.max(side_panel) * ppp) as u32;
-        cover_column(app, ui, col, track, no_lyrics, now, px, Some((side_now, glide)));
+        cover_column(app, ui, col, track, no_lyrics, now, px, Some((side_now, glide)), own);
         // The card goes with the cover: in the corner while it's on its own (which leaves the
         // card room), by it once stacked. It fades between the two rather than moving, or it
         // would cross the panel coming in.
@@ -720,9 +739,11 @@ fn np_content(app: &mut App, ui: &mut Ui, content: Rect, track: &crate::model::T
             Rect::from_min_size(content.min, vec2(col_w, content.height()))
         };
         let col = Rect::from_min_max(col_art.min.lerp(col_panel.min, glide), col_art.max.lerp(col_panel.max, glide));
+        // Its own player takes the bottom of the column, under the title.
+        let room = |r: Rect| r.with_max_y(r.bottom() - own_h);
         // One image size for the whole glide, the bigger of its two ends.
-        let px = (art_side(cs, col_art, app.fullscreen, window_w).max(art_side(cs, col_panel, app.fullscreen, window_w)) * ppp) as u32;
-        cover_column(app, ui, col, track, no_lyrics, now, px, None);
+        let px = (art_side(cs, room(col_art), app.fullscreen, window_w).max(art_side(cs, room(col_panel), app.fullscreen, window_w)) * ppp) as u32;
+        cover_column(app, ui, room(col), track, no_lyrics, now, px, None, own);
         card_at = col;
         if cover_side == Side::Right {
             Rect::from_min_max(content.min, pos2(col_panel.left() - 28.0, content.bottom()))
@@ -868,7 +889,7 @@ fn is_portrait(content: Vec2, was: bool) -> bool {
 
 /// The stacked layout's cover column at the top, the artwork's side, and where the theme's
 /// card for the song goes: under the cover, or over it with `info_card_top`, at its left edge.
-fn portrait_panel(look: &crate::preset::Preset, content: Rect, fullscreen: bool) -> (Rect, f32, Rect) {
+fn portrait_panel(look: &crate::preset::Preset, content: Rect, fullscreen: bool, own_h: f32) -> (Rect, f32, Rect) {
     let np = &look.now_playing;
     let text_h = if !np.shows_info_card(fullscreen) && np.shows_title(fullscreen) {
         let [title_px, artist_px] = np.fullscreen_text_px.filter(|_| fullscreen).unwrap_or([np.title_px, np.artist_px]);
@@ -881,6 +902,7 @@ fn portrait_panel(look: &crate::preset::Preset, content: Rect, fullscreen: bool)
     };
     // The card has the title, so it takes the text's place (12 apart from the cover).
     let card_h = if np.shows_info_card(fullscreen) { info_card_room(np, content).height() + np.info_card_margin + 12.0 } else { 0.0 };
+    let text_h = text_h + own_h;
     let (above, below) = if np.info_card_top { (card_h, text_h) } else { (0.0, text_h + card_h) };
     let top_pad = (content.height() * 0.03).clamp(16.0, 48.0);
     // Up to about half the height, but the panel under it keeps 600 points at least: a few
@@ -1193,7 +1215,7 @@ fn cover_glyph(ui: &Ui, c: egui::Pos2, glyph: char, px: f32, key: &str, name: &s
 /// fetch the image at (fixed while the column animates). `stacked`: `(side, glide)` for
 /// the stacked portrait layout.
 #[allow(clippy::too_many_arguments)]
-fn cover_column(app: &mut App, ui: &mut Ui, col: Rect, track: &crate::model::Track, no_lyrics: bool, now: f64, px: u32, stacked: Option<(f32, f32)>) {
+fn cover_column(app: &mut App, ui: &mut Ui, col: Rect, track: &crate::model::Track, no_lyrics: bool, now: f64, px: u32, stacked: Option<(f32, f32)>, own: bool) {
     use crate::preset::Shape;
     let look = app.look();
     let cs = &look.cover;
@@ -1228,6 +1250,34 @@ fn cover_column(app: &mut App, ui: &mut Ui, col: Rect, track: &crate::model::Tra
     let center_y = col.top() + side / 2.0 + (col.height() - side - 110.0).max(0.0) * 0.35 * free;
     let art = Rect::from_center_size(pos2(col.center().x, center_y), Vec2::splat(side)).translate(shift);
     let art = Rect::from_center_size(art.center(), art.size() * opening).translate(vec2(cs.open_slide * side * (1.0 - opened), settling * window_h));
+    // Where the title and the player go: the cover's resting place, whatever it's doing.
+    let layout_art = art;
+    // Paused, the cover sinks back a little; playing, it springs forward again.
+    let art = if np.paused_scale < 1.0 && !app.fullscreen {
+        let on = ui.ctx().animate_bool_with_time(egui::Id::unique("np-cover-playing"), app.playing() || app.buffering, 0.55);
+        let k = if app.playing() || app.buffering { theme::ease_back(on) } else { theme::ease_out(on) };
+        Rect::from_center_size(art.center(), art.size() * egui::lerp(np.paused_scale..=1.0, k))
+    } else {
+        art
+    };
+    // Opening and closing, it flies between here and the player bar's thumbnail.
+    let open_t = theme::anim_bool_timed(ui.ctx(), "np-open", app.np_open && app.current().is_some(), look.app.np_open_secs).min(1.0);
+    let flying = cover_flies(app) && open_t < 1.0;
+    let fly_from = ui.ctx().data(|d| d.get_temp::<Rect>(bar_art_id()));
+    let (art, fly_k) = match fly_from.filter(|_| flying) {
+        Some(from) => (Rect::from_min_max(from.min.lerp(art.min, open_t), from.max.lerp(art.max, open_t)), open_t),
+        None => (art, 1.0),
+    };
+    // The sheet fades in around it, but the cover itself is solid the whole way.
+    let faded = ui.opacity();
+    if flying && fly_from.is_some() {
+        ui.set_opacity((faded / sheet_fade(open_t).max(0.01)).min(1.0));
+    }
+    // A new song: the old cover slides away to the left and fades as the new one comes in from the right.
+    let change = song_change(ui.ctx(), track, now).filter(|_| np.change_slide > 0.0 && !flying && !app.fullscreen);
+    let change_k = change.as_ref().map_or(1.0, |(_, k)| *k);
+    let art = art.translate(vec2(np.change_slide * (1.0 - change_k), 0.0));
+    let art = if change_k < 1.0 { Rect::from_center_size(art.center(), art.size() * egui::lerp(0.94..=1.0, change_k)) } else { art };
     if cs.open_fade {
         ui.multiply_opacity(opened.clamp(0.0, 1.0));
     }
@@ -1236,7 +1286,19 @@ fn cover_column(app: &mut App, ui: &mut Ui, col: Rect, track: &crate::model::Tra
     }
     let round = cs.shape != Shape::Rounded && !fs.plain_shape;
     let radius = if round { side / 2.0 } else { fs.radius.or(fs.radius_pct.map(|p| p * side)).unwrap_or(cs.radius_pct.map_or(cs.radius, |p| p * side)).clamp(0.0, (side / 2.0).max(0.0)) };
+    // Flying, its corners are the thumbnail's until it's grown.
+    let radius = if fly_k < 1.0 { egui::lerp(6.0f32.min(radius)..=radius, fly_k) } else { radius };
     let top_only = cs.top_only || fs.top_only;
+    if let Some((prev, k)) = &change {
+        let gone = Rect::from_center_size(art.center(), art.size() * egui::lerp(1.0..=0.9, *k)).translate(vec2(-np.change_slide * 1.3 * k - np.change_slide * (1.0 - k), 0.0));
+        let mut pui = ui.new_child(egui::UiBuilder::new().max_rect(gone));
+        pui.multiply_opacity((1.0 - k * 1.4).clamp(0.0, 1.0));
+        widgets::paint_cover_px(&pui, gone, prev, radius, 1.0, px);
+    }
+    let solid = ui.opacity();
+    if change.is_some() {
+        ui.multiply_opacity(change_k);
+    }
     let cr = if top_only && !round { egui::CornerRadius { nw: radius.min(255.0) as u8, ne: radius.min(255.0) as u8, sw: 0, se: 0 } } else { egui::CornerRadius::same(radius.min(255.0) as u8) };
     let shadow_a = fs.shadow.unwrap_or(cs.shadow);
     if shadow_a > 0.0 {
@@ -1303,6 +1365,7 @@ fn cover_column(app: &mut App, ui: &mut Ui, col: Rect, track: &crate::model::Tra
     if cs.opacity < 1.0 {
         ui.multiply_opacity(1.0 / cs.opacity.max(0.01));
     }
+    ui.set_opacity(solid);
     if cs.outline[0] > 0.0 && !fs.no_outline {
         if round {
             ui.painter().circle_stroke(art.center(), art.width() / 2.0 - cs.outline[0] / 2.0, egui::Stroke::new(cs.outline[0], theme::with_alpha(Color32::WHITE, cs.outline[1])));
@@ -1310,6 +1373,8 @@ fn cover_column(app: &mut App, ui: &mut Ui, col: Rect, track: &crate::model::Tra
             ui.painter().rect_stroke(art, cr, egui::Stroke::new(cs.outline[0], theme::with_alpha(Color32::WHITE, cs.outline[1])), egui::StrokeKind::Inside);
         }
     }
+    // The rest fades with the sheet.
+    ui.set_opacity(faded);
     // Below the header, whose buttons a tall cover would otherwise sit on top of; a disc only
     // answers on the disc, not in the corners of its square.
     let hit = art.with_min_y(art.top().max(col.top()));
@@ -1384,9 +1449,19 @@ fn cover_column(app: &mut App, ui: &mut Ui, col: Rect, track: &crate::model::Tra
     let [title_px, artist_px] = np.fullscreen_text_px.filter(|_| app.fullscreen).unwrap_or([np.title_px, np.artist_px]);
     let title_card = np.fullscreen_title_card.filter(|_| app.fullscreen).or(np.title_card);
     let pad = title_card.map_or(0.0, |c| c.pad);
-    let w = side.min(col.width()).min(np.title_max_px.unwrap_or(f32::INFINITY)) - pad * 2.0;
+    let art = layout_art;
+    // Its own player keeps the like button at the title's end.
+    let like_w = if own { 44.0 } else { 0.0 };
+    let w = side.min(col.width()).min(np.title_max_px.unwrap_or(f32::INFINITY)) - pad * 2.0 - like_w;
     let joined = title_card.is_some_and(|c| c.attached);
     let title_y = art.bottom().min(col.bottom() - title_px - artist_px - 24.0) + if joined { pad.max(12.0) } else { 22.0 };
+    if own {
+        own_like(app, ui, pos2(art.right() - 16.0, title_y + title_px * 0.75));
+        let top = title_y + title_px * 1.4 + artist_px * 1.4 + 14.0;
+        let w = art.width().max(280.0).min(col.width());
+        let r = Rect::from_min_size(pos2(art.center().x - w / 2.0, top), vec2(w, OWN_PLAYER_H - 18.0));
+        own_player(app, ui, r, track);
+    }
     let line = track.artist_line();
     // With the theme's card (`np_content` puts it in the corner), no title here.
     if !np.shows_info_card(app.fullscreen) && np.shows_title(app.fullscreen) {
@@ -2656,5 +2731,187 @@ mod tests {
         assert!(lyrics_panel_wanted(None, true, true));
         assert!(lyrics_panel_wanted(Some(false), false, true));
         assert!(!lyrics_panel_wanted(Some(false), true, true));
+    }
+}
+
+// ------------------------------------------------------------------ its own player
+
+/// Room for now playing's own player under the cover's title: seek line and times,
+/// transport, then lyrics, volume and Up next.
+const OWN_PLAYER_H: f32 = 158.0;
+
+/// Whether the cover flies between the player bar's thumbnail and its place as now
+/// playing opens and closes, the rest fading in and out around it.
+fn cover_flies(app: &App) -> bool {
+    app.look().now_playing.cover_from_bar && !app.fullscreen && app.shown_video().is_none()
+}
+
+/// How opaque the sheet is at `t` of the way open when the cover flies: ahead of the
+/// cover, so the page is gone by the time it lands.
+fn sheet_fade(t: f32) -> f32 {
+    (t * 1.5).clamp(0.0, 1.0)
+}
+
+/// Where the player bar drew the song's thumbnail last: where the cover flies from.
+pub(super) fn bar_art_id() -> egui::Id {
+    egui::Id::unique("np-bar-art")
+}
+
+/// The song the cover was showing, and the one before it while they swap.
+#[derive(Clone)]
+struct CoverSwap {
+    id: String,
+    thumbs: Vec<crate::model::Thumb>,
+    prev: Option<Vec<crate::model::Thumb>>,
+    since: f64,
+    /// The last frame the cover was drawn: a song that changed while now playing was
+    /// closed isn't a swap to show.
+    seen: f64,
+}
+
+/// A song change on the cover: the old cover and how far the swap has got (eased, 1 done).
+fn song_change(ctx: &egui::Context, track: &crate::model::Track, now: f64) -> Option<(Vec<crate::model::Thumb>, f32)> {
+    const SECS: f64 = 0.5;
+    let id = egui::Id::unique("np-cover-swap");
+    let mut swap = ctx.data(|d| d.get_temp::<CoverSwap>(id)).unwrap_or(CoverSwap { id: track.id.clone(), thumbs: track.thumbs.clone(), prev: None, since: now - SECS, seen: now });
+    if swap.id != track.id {
+        let shown = now - swap.seen < 0.25;
+        swap.prev = shown.then(|| std::mem::take(&mut swap.thumbs));
+        swap.id = track.id.clone();
+        swap.thumbs = track.thumbs.clone();
+        swap.since = if shown { now } else { now - SECS };
+    }
+    swap.seen = now;
+    ctx.data_mut(|d| d.insert_temp(id, swap.clone()));
+    let k = ((now - swap.since) / SECS) as f32;
+    if k >= 1.0 {
+        return None;
+    }
+    ctx.request_repaint();
+    Some((swap.prev?, theme::ease_out(k)))
+}
+
+/// The heart for what's heard, at the end of the title in now playing's own player.
+fn own_like(app: &mut App, ui: &mut Ui, at: egui::Pos2) {
+    let Some(t) = app.playing_track().cloned().or_else(|| app.current().cloned()) else { return };
+    let liked = app.heard_liked();
+    let r = Rect::from_center_size(at, Vec2::splat(36.0));
+    let resp = ui.interact(r, ui.scope_id().with(("np-own-like", &t.id, app.generation)), Sense::click());
+    let resp = named(resp, if liked { crate::tr!("ui-unlike") } else { crate::tr!("ui-like") }).on_hover_cursor(egui::CursorIcon::PointingHand);
+    let gesture = super::ratings::like_gesture(ui, &resp, (), liked, None);
+    let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.15);
+    let pop = theme::anim_bool(ui.ctx(), ("liked", &t.id), liked, 0.3);
+    ui.painter().circle_filled(at, 18.0, theme::with_alpha(Color32::WHITE, 0.12 * h));
+    let size = 20.0 * (1.0 + 0.25 * (pop * std::f32::consts::PI).sin());
+    let idle = theme::with_alpha(Color32::WHITE, 0.7 + 0.3 * h);
+    super::ratings::unlike_heart(ui, at, size, pop, theme::lerp_color(idle, theme::RED, pop), theme::RED, gesture.progress);
+    if gesture.hint {
+        super::ratings::unlike_hint(ui, &resp);
+    }
+    if gesture.activate && let Some(action) = app.heard_like_action(!liked) {
+        app.actions.push(action);
+    }
+}
+
+/// Now playing as a player of its own, in `r`: the seek line with the time either side
+/// under it; shuffle, previous, play, next and repeat; then Lyrics, the volume and Up next.
+fn own_player(app: &mut App, ui: &mut Ui, r: Rect, track: &crate::model::Track) {
+    let w = r.width();
+    let (pos, total) = song_times(app, track);
+    // The seek line and its times.
+    let seek_hit = Rect::from_center_size(pos2(r.center().x, r.top() + 8.0), vec2(w, 18.0));
+    seek_line(app, ui, seek_hit, ui.scope_id().with("np-own-seek"), (pos, total), Color32::WHITE);
+    if total > 0.0 {
+        let font = theme::semibold(11.5);
+        let dim = theme::with_alpha(Color32::WHITE, 0.55);
+        widgets::time_at(ui, pos2(r.left(), r.top() + 28.0), egui::Align2::LEFT_CENTER, &super::fmt_time(pos as u32), font.clone(), dim);
+        let end_at = Rect::from_min_max(pos2(r.right() - 64.0, r.top() + 20.0), pos2(r.right(), r.top() + 36.0));
+        let g = widgets::time_galley(ui, &super::fmt_end(pos, total, app.time_left), font, dim);
+        let at = pos2(r.right() - g.size().x, r.top() + 28.0 - g.size().y / 2.0);
+        widgets::time_toggle(ui, end_at, at, g, [dim, Color32::WHITE], &mut app.time_left);
+    }
+
+    // The transport.
+    let cy = r.top() + 76.0;
+    let c = r.center().x;
+    let near = (w * 0.2).clamp(58.0, 84.0);
+    let far = (w * 0.4).clamp(112.0, 170.0);
+    let playing = app.playing() || app.buffering;
+    let (rep_glyph, rep_on) = match app.queue.repeat {
+        super::Repeat::Off => (icon::REPEAT, false),
+        super::Repeat::All => (icon::REPEAT, true),
+        super::Repeat::One => (icon::REPEAT_1, true),
+    };
+    if cover_glyph(ui, pos2(c - far, cy), icon::SHUFFLE, 18.0, "own-shuffle", crate::tr!("ui-shuffle"), app.queue.shuffled()).clicked() {
+        app.toggle_shuffle();
+    }
+    if app.queue.shuffled() {
+        ui.painter().circle_filled(pos2(c - far, cy + 18.0), 2.0, Color32::WHITE);
+    }
+    if cover_glyph(ui, pos2(c - near, cy), icon::SKIP_BACK, 26.0, "own-prev", crate::tr!("ui-previous"), true).clicked() {
+        app.prev();
+    }
+    if cover_glyph(ui, pos2(c + near, cy), icon::SKIP_FORWARD, 26.0, "own-next", crate::tr!("ui-next"), true).clicked() {
+        app.next();
+    }
+    if cover_glyph(ui, pos2(c + far, cy), rep_glyph, 18.0, "own-repeat", crate::tr!("ui-repeat"), rep_on).clicked() {
+        app.queue.repeat = app.queue.repeat.next();
+    }
+    if rep_on {
+        ui.painter().circle_filled(pos2(c + far, cy + 18.0), 2.0, Color32::WHITE);
+    }
+    // Play: a big glyph that morphs between play and pause, a soft disc under the pointer.
+    let pc = pos2(c, cy);
+    let pr = Rect::from_center_size(pc, Vec2::splat(60.0));
+    let presp = named(ui.interact(pr, ui.scope_id().with("np-own-play"), Sense::click()), if playing { crate::tr!("ui-pause") } else { crate::tr!("ui-play") }).on_hover_cursor(egui::CursorIcon::PointingHand);
+    let ph = theme::anim_bool(ui.ctx(), presp.id.with("h"), presp.hovered(), 0.15);
+    let press = if presp.is_pointer_button_down_on() { 0.88 } else { 1.0 };
+    ui.painter().circle_filled(pc, 30.0 * press, theme::with_alpha(Color32::WHITE, 0.12 * ph));
+    widgets::focus_ring(ui, &presp, pr, 30.0);
+    let morph = theme::anim_bool(ui.ctx(), "np-own-play-morph", playing, 0.18);
+    if app.buffering {
+        let a = ui.input(|i| i.time) as f32 * 6.0;
+        ui.painter().add(egui::Shape::Path(egui::epaint::PathShape::line(
+            (0..20).map(|i| {
+                let t = a + i as f32 * 0.22;
+                pc + vec2(t.cos(), t.sin()) * 13.0
+            })
+            .collect(),
+            egui::epaint::PathStroke::new(3.0, Color32::WHITE),
+        )));
+        ui.ctx().request_repaint_after(Duration::from_millis(33));
+    } else if morph > 0.5 {
+        widgets::pause_bars(ui, pc, 13.0 * press * (2.0 * morph - 1.0).max(0.4), Color32::WHITE);
+    } else {
+        widgets::play_triangle(ui, pc + vec2(2.5, 0.0), 13.5 * press * (1.0 - 2.0 * morph).max(0.4), Color32::WHITE);
+    }
+    if presp.clicked() {
+        app.actions.push(Action::TogglePlay);
+    }
+
+    // Lyrics, the volume between its two speakers, Up next.
+    let vy = r.top() + 126.0;
+    let lyrics_on = app.np_tab == NpTab::Lyrics && !app.no_lyrics();
+    if cover_glyph(ui, pos2(r.left() + 14.0, vy), icon::MIC_VOCAL, 17.0, "own-lyrics", crate::tr!("settings-lyrics"), lyrics_on).clicked() {
+        app.np_tab = if lyrics_on { NpTab::Art } else { NpTab::Lyrics };
+    }
+    let queue_on = app.np_tab == NpTab::UpNext;
+    if cover_glyph(ui, pos2(r.right() - 14.0, vy), icon::LIST_MUSIC, 17.0, "own-queue", crate::tr!("ui-up-next"), queue_on).clicked() {
+        app.np_tab = if queue_on { NpTab::Art } else { NpTab::UpNext };
+    }
+    let vol = app.audio.volume();
+    let low = pos2(r.left() + 52.0, vy);
+    let high = pos2(r.right() - 52.0, vy);
+    let mute = named(ui.interact(Rect::from_center_size(low, Vec2::splat(26.0)), ui.scope_id().with("np-own-mute"), Sense::click()), if vol > 0.0 { crate::tr!("ui-mute") } else { crate::tr!("ui-unmute") })
+        .on_hover_cursor(egui::CursorIcon::PointingHand);
+    let dim = theme::with_alpha(Color32::WHITE, if mute.hovered() { 0.9 } else { 0.55 });
+    widgets::icon_at(ui, low, if vol == 0.0 { icon::VOLUME_X } else { icon::VOLUME_1 }, 15.0, dim);
+    widgets::icon_at(ui, high, icon::VOLUME_2, 15.0, theme::with_alpha(Color32::WHITE, 0.55));
+    if mute.clicked() {
+        super::mini::toggle_mute(app, ui);
+    }
+    let slider = Rect::from_min_max(pos2(low.x + 18.0, vy - 10.0), pos2(high.x - 18.0, vy + 10.0));
+    if slider.width() > 40.0 {
+        super::shell::volume_slider(app, ui, slider, "np-own-vol");
     }
 }

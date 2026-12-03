@@ -1651,6 +1651,12 @@ impl App {
         }
     }
 
+    /// Now playing is a player of its own (the theme's `own_controls`): the player bar slides
+    /// away while it's up. Not in full screen, which has its own, nor over a video.
+    pub(super) fn np_independent(&self) -> bool {
+        self.look().now_playing.own_controls && !self.fullscreen && self.shown_video().is_none()
+    }
+
     fn bar_height(&self) -> f32 {
         let c = &self.look().chrome;
         if c.player_bar == crate::preset::PlayerBar::Floating { c.bar_height + c.bar_margin[1] } else { c.bar_height }
@@ -1775,6 +1781,20 @@ impl eframe::App for App {
         // Dev hook: YTM_FAKE_FULLSCREEN=<secs> lays out as full screen from then on, without touching the window.
         if let Some(t) = dev_var("YTM_FAKE_FULLSCREEN").and_then(|v| v.parse::<f64>().ok()) {
             self.fullscreen = now >= t;
+        }
+        // Dev hook: YTM_NP_OPEN_AT=<secs>[,<secs>…] opens or closes now playing at those times.
+        if let Some(v) = dev_var("YTM_NP_OPEN_AT") {
+            let times: Vec<f64> = v.split(',').filter_map(|t| t.parse().ok()).collect();
+            let id = egui::Id::unique("dev-np-opens");
+            let done: usize = ctx.data(|d| d.get_temp(id)).unwrap_or(0);
+            if let Some(&t) = times.get(done) {
+                if now >= t {
+                    ctx.data_mut(|d| d.insert_temp(id, done + 1));
+                    self.np_open = !self.np_open;
+                } else {
+                    ctx.request_repaint_after(Duration::from_secs_f64(t - now));
+                }
+            }
         }
         // Dev hook: YTM_NP_TOGGLE_AT=<secs>[,<secs>…] clicks the Lyrics chip at those times.
         if let Some(v) = dev_var("YTM_NP_TOGGLE_AT") {
@@ -1999,6 +2019,15 @@ impl eframe::App for App {
             ctx.set_sublayer(nowplaying::layer(), bar);
             bar
         });
+        // Now playing with its own player: the bar sinks out of the window as it comes up,
+        // and isn't drawn at all once it's there.
+        let indep = theme::anim_bool_soft(&ctx, "np-independent", self.np_independent(), 0.3);
+        let sink = np * indep;
+        if let Some(layer) = over_np {
+            let down = (self.bar_height() + 24.0) * sink;
+            ctx.set_transform_layer(layer, egui::emath::TSTransform::from_translation(egui::vec2(0.0, down)));
+        }
+        let bar_gone = sink >= 0.999;
         if !self.fullscreen {
             let pages = theme::set_mode(&ctx, bar_light);
             let floating = look.chrome.player_bar == crate::preset::PlayerBar::Floating;
@@ -2028,7 +2057,10 @@ impl eframe::App for App {
                     }
                     if floating {
                         // Drawn over the page once that's down, for it to frost.
-                        floating_slot = Some(ui.max_rect());
+                        floating_slot = (!bar_gone).then(|| ui.max_rect());
+                        return;
+                    }
+                    if bar_gone {
                         return;
                     }
                     match over_np {
@@ -2059,6 +2091,11 @@ impl eframe::App for App {
                 SidebarStyle::Glass => egui::Frame::new().fill(theme::panel(side_alpha)).inner_margin(side_margin),
                 SidebarStyle::Transparent => egui::Frame::new().inner_margin(side_margin),
                 SidebarStyle::Solid => egui::Frame::new().fill(look.solid()).stroke(border).inner_margin(side_margin),
+                // Liquid Glass paints its own pane (frost, tint and rim) under the items.
+                SidebarStyle::Floating if app_style.liquid > 0.0 => egui::Frame::new()
+                    .corner_radius(egui::CornerRadius::same(theme::panel_radius().max(12)))
+                    .outer_margin(egui::Margin { left: 10, right: 4, top: 10 + below, bottom: 10 })
+                    .inner_margin(egui::Margin::symmetric(12, 14)),
                 SidebarStyle::Floating => egui::Frame::new()
                     .fill(theme::panel(side_alpha.max(0.3)))
                     .stroke(egui::Stroke::new(1.0, theme::glass_panel(0.08)))
@@ -2073,6 +2110,20 @@ impl eframe::App for App {
                 .frame(side_frame)
                 .show_separator_line(false)
                 .show(ui, |ui| {
+                    if app_style.sidebar == SidebarStyle::Floating && app_style.liquid > 0.0 {
+                        let pane = ui.max_rect().expand2(egui::vec2(12.0, 14.0));
+                        let radius = f32::from(theme::panel_radius().max(12));
+                        widgets::soft_shadow(ui, pane, radius, 30.0, if light { 0.12 } else { 0.35 });
+                        if let Some(g) = app_style.glass.sidebar.filter(|_| crate::shader::glass_ready() && !light) {
+                            crate::shader::frost(ui.painter(), pane, crate::shader::Frost { look: g, radius, opacity: 1.0, fade: 0.0 });
+                        }
+                        // Darker than the page under it, then lit a touch: glass, not a hole.
+                        ui.painter().rect_filled(pane, radius, theme::panel(side_alpha));
+                        if !light {
+                            ui.painter().rect_filled(pane, radius, theme::glass_panel(0.06 * app_style.liquid));
+                        }
+                        shell::liquid_glass(ui.painter(), pane, radius, app_style.liquid);
+                    }
                     if let (Some([a, px]), Some(bg)) = (app_style.nav_item.cover_tint.filter(|_| !light && !self.flat_bg), self.bg.as_ref()) {
                         // The cover's blur showing through the top of the sidebar, fading out.
                         let r = ui.max_rect().expand2(egui::vec2(14.0, 0.0));
