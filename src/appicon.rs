@@ -89,7 +89,7 @@ impl Variant {
     #[cfg(target_os = "macos")]
     fn dock_rgba(&self) -> Option<image::RgbaImage> {
         if self.id == CLASSIC {
-            let img = image::load_from_memory(include_bytes!("../macos/icon-1024.png")).ok()?.into_rgba8();
+            let img = image::load_from_memory(include_bytes!("../assets/icon/icon-macos.png")).ok()?.into_rgba8();
             return Some(image::imageops::resize(&img, 512, 512, image::imageops::FilterType::Lanczos3));
         }
         let body = self.rgba(256)?;

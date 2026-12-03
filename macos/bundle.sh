@@ -14,7 +14,7 @@ kind=$4
 here=$(cd "$(dirname "$0")" && pwd)
 # The Dock icon on Apple's grid (see make-icon.py), not the full-bleed one Windows and
 # Linux use: that one shows a size bigger than the Dock's other icons.
-icon="$here/icon-1024.png"
+icon="$here/../assets/icon/icon-macos.png"
 app="$out/eclipze.app"
 
 rm -rf "$app"

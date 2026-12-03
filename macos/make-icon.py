@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the macOS app icon, macos/icon-1024.png, on Apple's icon grid.
+"""Draw the macOS app icon, assets/icon/icon-macos.png, on Apple's icon grid.
 
 macOS app icons sit on a 1024 px canvas with the body an 824 px rounded square in the
 middle (100 px clear all round) and a soft shadow under it, so they line up with the
@@ -77,5 +77,5 @@ shadow.putalpha(Image.new("L", (1024, 1024), 0))
 shadow.paste(Image.new("RGBA", (1024, 1024), (0, 0, 0, 255)), (0, 10), shadow_a)
 
 out = Image.alpha_composite(shadow, body)
-out.save(os.path.join(os.path.dirname(os.path.abspath(__file__)), "icon-1024.png"), optimize=True)
-print("made macos/icon-1024.png")
+out.save(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "assets", "icon", "icon-macos.png"), optimize=True)
+print("made assets/icon/icon-macos.png")
