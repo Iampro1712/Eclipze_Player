@@ -830,7 +830,7 @@ fn eased(t: f32) -> f32 {
 }
 
 /// Past the end and back: `ease-out-back`.
-fn ease_back(t: f32) -> f32 {
+pub fn ease_back(t: f32) -> f32 {
     const C: f32 = 1.70158;
     let u = t.clamp(0.0, 1.0) - 1.0;
     1.0 + (C + 1.0) * u * u * u + C * u * u

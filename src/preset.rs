@@ -999,6 +999,15 @@ pub struct NowPlayingStyle {
     pub fullscreen_text_px: Option<[f32; 2]>,
     /// `title_card` in full screen, in place of the usual.
     pub fullscreen_title_card: Option<TitleCard>,
+    /// Now playing is a player of its own: the seek line, transport and volume under the
+    /// cover, and the player bar slides away while it's up (out of full screen and video).
+    pub own_controls: bool,
+    /// The cover sinks back a little while paused and springs forward on play: its scale paused.
+    pub paused_scale: f32,
+    /// Opening, the cover flies up out of the player bar's thumbnail into its place.
+    pub cover_from_bar: bool,
+    /// A new song's cover slides in from the side it's coming from: px.
+    pub change_slide: f32,
 }
 
 impl NowPlayingStyle {
@@ -1071,7 +1080,7 @@ pub struct TitleCard {
 
 impl Default for NowPlayingStyle {
     fn default() -> Self {
-        Self { title_align: Align::Center, title_px: 24.0, artist_px: 16.0, title_lyric_font: false, show_title: true, info_card: false, info_card_text_only: false, show_video_switch: true, video_radius: None, switch: SwitchLook::default(), title_alpha: 1.0, artist_alpha: 1.0, title_weight: Weight::Bold, artist_weight: Weight::Regular, title_card: None, info_card_look: [0.45, 14.0], panel_frac: None, cover_controls: false, video_lyrics: false, video_max_frac: None, no_lyrics_text: String::new(), no_lyrics: NoLyrics::default(), video_panel_frac: None, video_pill: false, title_max_px: None, title_shadow: None, cover_buttons: [44.0, 0.5, 1.0], fullscreen_cover_buttons: None, fullscreen_panel_frac: None, fullscreen_padding: None, header_autohide: false, cover_play_px: 76.0, cover_play_bare: false, cover_progress: false, fullscreen_progress_px: 0.0, title_edge_fade: 0.0, info_card_top: false, info_card_margin: 0.0, info_card_weights: None, fullscreen_title_weight: None, fullscreen_panel_inset: None, fullscreen_progress_radius: 0.0, cover_play_hover: 1.0, info_card_fullscreen_only: false, fullscreen_show_title: None, fullscreen_text_px: None, fullscreen_title_card: None }
+        Self { title_align: Align::Center, title_px: 24.0, artist_px: 16.0, title_lyric_font: false, show_title: true, info_card: false, info_card_text_only: false, show_video_switch: true, video_radius: None, switch: SwitchLook::default(), title_alpha: 1.0, artist_alpha: 1.0, title_weight: Weight::Bold, artist_weight: Weight::Regular, title_card: None, info_card_look: [0.45, 14.0], panel_frac: None, cover_controls: false, video_lyrics: false, video_max_frac: None, no_lyrics_text: String::new(), no_lyrics: NoLyrics::default(), video_panel_frac: None, video_pill: false, title_max_px: None, title_shadow: None, cover_buttons: [44.0, 0.5, 1.0], fullscreen_cover_buttons: None, fullscreen_panel_frac: None, fullscreen_padding: None, header_autohide: false, cover_play_px: 76.0, cover_play_bare: false, cover_progress: false, fullscreen_progress_px: 0.0, title_edge_fade: 0.0, info_card_top: false, info_card_margin: 0.0, info_card_weights: None, fullscreen_title_weight: None, fullscreen_panel_inset: None, fullscreen_progress_radius: 0.0, cover_play_hover: 1.0, info_card_fullscreen_only: false, fullscreen_show_title: None, fullscreen_text_px: None, fullscreen_title_card: None, own_controls: false, paused_scale: 1.0, cover_from_bar: false, change_slide: 0.0 }
     }
 }
 
@@ -1492,6 +1501,9 @@ pub struct AppStyle {
     pub top_songs_cols: u32,
     /// The theme's own icons, by name: home, explore, library, previous, next, up_next, lyrics, song, video.
     pub icons: std::collections::HashMap<String, VectorIcon>,
+    /// Liquid Glass: a light rim catching along the top of floating glass (the sidebar, the
+    /// player bar) and a sheen down it, at this strength. 0: none.
+    pub liquid: f32,
 }
 
 #[derive(Clone, Copy, Deserialize)]
@@ -1549,6 +1561,8 @@ pub struct GlassLook {
     pub instrumental: Option<[f32; 3]>,
     /// The search box itself.
     pub search: Option<[f32; 3]>,
+    /// A floating sidebar.
+    pub sidebar: Option<[f32; 3]>,
 }
 
 /// Buttons in general.
@@ -1974,6 +1988,7 @@ impl Default for AppStyle {
             queue_look: QueueLook::default(),
             top_songs_cols: 1,
             icons: Default::default(),
+            liquid: 0.0,
         }
     }
 }

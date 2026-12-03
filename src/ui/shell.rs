@@ -35,6 +35,32 @@ pub fn cover_vgradient(painter: &egui::Painter, rect: Rect, cr: egui::CornerRadi
     painter.add(egui::Shape::mesh(mesh));
 }
 
+/// Liquid Glass's edge on a floating pane, at strength `k`: a rim of light strongest along
+/// its top, curving down its sides and catching again faintly along its bottom, and a sheen
+/// down its upper part.
+pub fn liquid_glass(painter: &egui::Painter, rect: Rect, radius: f32, k: f32) {
+    if k <= 0.0 {
+        return;
+    }
+    let k = if theme::light() { k * 0.6 } else { k };
+    let cr = egui::CornerRadius::same(radius.min(255.0) as u8);
+    // The sheen: white fading out down the top half.
+    let sheen = rect.with_max_y(rect.top() + (rect.height() * 0.55).min(160.0));
+    let top_cr = egui::CornerRadius { nw: cr.nw, ne: cr.ne, sw: 0, se: 0 };
+    cover_vgradient(painter, sheen, top_cr, radius, theme::with_alpha(Color32::WHITE, 0.07 * k), Color32::TRANSPARENT);
+    // The rim, its brightness by how far down the edge it is.
+    let ctx = painter.ctx();
+    let mut tess = egui::epaint::Tessellator::new(ctx.pixels_per_point(), ctx.tessellation_options(|o| *o), [1, 1], Vec::new());
+    let mut mesh = egui::Mesh::default();
+    tess.tessellate_shape(egui::epaint::RectShape::stroke(rect, cr, egui::Stroke::new(1.0, Color32::WHITE), egui::StrokeKind::Inside).into(), &mut mesh);
+    for v in &mut mesh.vertices {
+        let t = ((v.pos.y - rect.top()) / rect.height().max(1.0)).clamp(0.0, 1.0);
+        let a = k * (0.07 + 0.38 * (1.0 - t).powi(4) + 0.13 * t.powi(6));
+        v.color = theme::with_alpha(Color32::WHITE, a).gamma_multiply(v.color.a() as f32 / 255.0);
+    }
+    painter.add(egui::Shape::mesh(mesh));
+}
+
 /// Horizontal gradient (left colour → right colour) over `rect`.
 pub fn hgradient(painter: &egui::Painter, rect: Rect, left: Color32, right: Color32) {
     gradient(painter, rect, [left, right, left, right]);
@@ -1225,6 +1251,8 @@ pub fn floating_bar(app: &mut App, ui: &mut Ui, slot: Rect, now: f64) {
     // Takes the pointer from the page under it, also between the buttons.
     ui.interact(r, ui.scope_id().with("bar-back"), Sense::click());
     let [sy, sb, sa] = look.chrome.bar_shadow.unwrap_or([0.0, 24.0, 0.45]);
+    // Liquid Glass's shadow is for a dark page: on a light one it's a breath of one.
+    let sa = if look.app.liquid > 0.0 && theme::light() { sa * 0.35 } else { sa };
     widgets::soft_shadow(ui, r.translate(vec2(0.0, sy)), radius, sb, sa);
     let bar_alpha = look.app.bar_alpha.clamp(0.0, 1.0);
     let glass = look.app.glass.bar.filter(|_| crate::shader::glass_ready() && !theme::light());
@@ -1239,7 +1267,9 @@ pub fn floating_bar(app: &mut App, ui: &mut Ui, slot: Rect, now: f64) {
     };
     ui.painter().rect_filled(r, radius, fill);
     let edge = look.chrome.bar_border_alpha.unwrap_or(if look.app.bar_border { 0.14 } else { 0.08 });
-    if !(look.chrome.bar_np_no_edge && app.np_open) {
+    if look.app.liquid > 0.0 {
+        liquid_glass(ui.painter(), r, radius, look.app.liquid);
+    } else if !(look.chrome.bar_np_no_edge && app.np_open) {
         let c = crate::preset::hex(&look.chrome.bar_edge_color).map_or(theme::glass(edge), |c| theme::with_alpha(c, edge));
         ui.painter().rect_stroke(r, radius, egui::Stroke::new(1.0, c), egui::StrokeKind::Inside);
     }
@@ -1585,6 +1615,8 @@ pub fn player_bar(app: &mut App, ui: &mut Ui, now: f64) {
             ui.painter().circle_filled(c, art.height() * 0.14, progress_color);
             ui.painter().circle_filled(dot, 1.6, theme::glass(0.5));
         }
+        // Where now playing's cover flies from and back to.
+        ui.ctx().data_mut(|d| d.insert_temp(super::nowplaying::bar_art_id(), art));
         let ar = ui.interact(art, ui.scope_id().with("np-art"), Sense::click());
         // Like the corner's button: opens now playing, or closes it while it's open.
         let np_open = app.np_open;
