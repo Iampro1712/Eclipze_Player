@@ -39,6 +39,7 @@ Then run the app and try what you changed. Mention what you tried in the pull re
 
 - **Title:** what changes for someone using the app, with the area first, for example "Song lists: a click no longer starts a drag". The same goes for commit messages.
 - **Description:** fill in the [pull request template](.github/pull_request_template.md): what was wrong or missing, what changed and where, and what you checked. Link the issue: "Fixes #13" when the pull request fixes all of it, so it closes when the pull request is merged, or "Refs #13" when it's one part.
+- **Changelog:** if someone using the app would notice the change, add a line under `[Sin publicar]` in [CHANGELOG.md](CHANGELOG.md), in Spanish, in the right section (Añadido, Cambiado, Corregido, Eliminado). The app shows it as the version's notes, and the release uses it as its description.
 - Reviews may ask for changes. Push them to the same branch, and reply on the comment when it's done.
 
 ## Labels

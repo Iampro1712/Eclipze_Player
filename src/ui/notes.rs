@@ -206,13 +206,31 @@ pub fn show(ui: &mut Ui, blocks: &[Block], size: f32) {
     }
 }
 
+/// A changelog's section headings ("Añadido", "Fixed"…), which group items but
+/// aren't one.
+fn category(heading: &str) -> bool {
+    let h = plain(heading).to_lowercase();
+    h.starts_with("fix")
+        || matches!(
+            h.as_str(),
+            "añadido" | "cambiado" | "corregido" | "eliminado" | "obsoleto" | "seguridad" | "novedades" | "descargas" | "added" | "changed" | "removed" | "deprecated" | "security"
+        )
+}
+
+/// `version`'s notes: its entry in the built-in changelog, else its GitHub release's
+/// (fetched in the background; `None` until they arrive).
+pub fn for_version(app: &App, version: &str) -> Option<String> {
+    crate::changelog::notes(version).or_else(|| app.updater.as_ref().and_then(|u| u.notes(version)))
+}
+
 /// The card's short list: feature headings and bullets (first sentence), up to
-/// three, plus how many more there are. A "Fixes" heading isn't an item itself.
+/// three, plus how many more there are. A changelog's section headings ("Fixes",
+/// "Añadido"…) aren't items themselves.
 pub fn summary(blocks: &[Block]) -> (Vec<String>, usize) {
     let mut items = Vec::new();
     for b in blocks {
         match b {
-            Block::Heading(t) if !t.to_lowercase().starts_with("fix") => items.push(plain(t)),
+            Block::Heading(t) if !category(t) => items.push(plain(t)),
             Block::Bullet(t) => {
                 let t = plain(t);
                 let first = t.find(". ").map_or(t.as_str(), |i| &t[..i]);
@@ -267,7 +285,7 @@ pub struct NotesDialog {
 
 pub fn dialog(app: &mut App, ctx: &egui::Context) {
     let Some(d) = app.notes_dialog.clone() else { return };
-    let body = app.updater.as_ref().and_then(|u| u.notes(&d.version));
+    let body = for_version(app, &d.version);
     // For a packaged copy, which can't install it itself: the new package to download,
     // except in a Flatpak, which Flatpak updates.
     let available = app.updater.as_ref().and_then(|u| match u.state() {
@@ -357,10 +375,78 @@ pub fn dialog(app: &mut App, ctx: &egui::Context) {
     }
 }
 
+/// Every version's notes from the built-in changelog, newest first: Settings'
+/// "Changelog" opens it.
+pub fn history(app: &mut App, ctx: &egui::Context) {
+    if !app.changelog_open {
+        return;
+    }
+    let accent = app.accent_color();
+    let current = crate::update::current_version();
+    let mut close = false;
+    widgets::modal_extras(ctx, egui::Id::unique("changelog"));
+    let modal = egui::Modal::new(egui::Id::unique("changelog")).frame(surface()).backdrop_color(theme::shade(0.55)).show(ctx, |ui| {
+        let w = 580.0_f32.min(ctx.content_rect().width() - 48.0);
+        ui.set_width(w);
+        ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
+        egui::Frame::new().inner_margin(Margin { left: 28, right: 28, top: 24, bottom: 18 }).show(ui, |ui| {
+            ui.horizontal(|ui| {
+                widgets::icon_at(ui, ui.cursor().min + vec2(8.0, 8.0), icon::SPARKLES, 15.0, accent);
+                ui.add_space(22.0);
+                let mut j = LayoutJob::default();
+                j.append(&crate::tr!("settings-whats-new").to_uppercase(), 0.0, TextFormat { font_id: theme::semibold(12.0), color: theme::text_dim(), extra_letter_spacing: 1.0, ..Default::default() });
+                ui.label(j);
+            });
+            ui.add_space(8.0);
+            ui.label(egui::RichText::new(crate::tr!("settings-changelog")).font(theme::bold(26.0)).color(theme::text()));
+            ui.add_space(6.0);
+            ui.label(egui::RichText::new(crate::tr!("window-notes-running", version = current.as_str())).font(theme::regular(13.5)).color(theme::text_dim()));
+        });
+        hline(ui);
+        let max_h = (ctx.content_rect().height() - 300.0).clamp(200.0, 560.0);
+        egui::ScrollArea::vertical().max_height(max_h).auto_shrink([false, true]).show(ui, |ui| {
+            egui::Frame::new().inner_margin(Margin { left: 28, right: 28, top: 18, bottom: 18 }).show(ui, |ui| {
+                for (i, r) in crate::changelog::releases().iter().enumerate() {
+                    if i > 0 {
+                        ui.add_space(18.0);
+                        hline(ui);
+                        ui.add_space(18.0);
+                    }
+                    let title = if r.unreleased() { crate::tr!("window-unreleased").to_owned() } else { format!("Eclipze {}", r.version) };
+                    ui.horizontal(|ui| {
+                        ui.label(egui::RichText::new(title).font(theme::bold(19.0)).color(theme::text()));
+                        if r.version == current {
+                            ui.add_space(10.0);
+                            ui.label(egui::RichText::new(crate::tr!("window-this-version")).font(theme::semibold(12.0)).color(accent));
+                        }
+                    });
+                    if let Some(date) = &r.date {
+                        ui.add_space(2.0);
+                        ui.label(egui::RichText::new(date).font(theme::regular(12.5)).color(theme::text_dim()));
+                    }
+                    ui.add_space(10.0);
+                    show(ui, &parse(&r.body), 14.0);
+                }
+                ui.add_space(12.0);
+                github_link(ui);
+            });
+        });
+        hline(ui);
+        egui::Frame::new().inner_margin(Margin { left: 28, right: 28, top: 16, bottom: 16 }).show(ui, |ui| {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                close = widgets::pill(ui, crate::tr!("ui-close"), None, true).clicked();
+            });
+        });
+    });
+    if close || modal.should_close() {
+        app.changelog_open = false;
+    }
+}
+
 /// "Updated to X" in the corner on the first launch of a new version.
 pub fn card(app: &mut App, ctx: &egui::Context) {
     let Some(version) = app.whats_new.clone() else { return };
-    let Some(md) = app.updater.as_ref().and_then(|u| u.notes(&version)) else { return };
+    let Some(md) = for_version(app, &version) else { return };
     let (items, more) = summary(&parse(&md));
     if items.is_empty() {
         app.whats_new = None;
@@ -396,7 +482,7 @@ pub fn card(app: &mut App, ctx: &egui::Context) {
                 ui.add_space(10.0);
                 let mut lines: Vec<String> = items.clone();
                 if more > 0 {
-                    lines.push(if more == 1 { "+ 1 more change".to_owned() } else { format!("+ {more} more changes") });
+                    lines.push(crate::tr!("window-more-changes", count = more));
                 }
                 for (i, l) in lines.iter().enumerate() {
                     let faint = more > 0 && i == lines.len() - 1;
@@ -489,5 +575,9 @@ mod tests {
         let (items, more) = summary(&parse(MD));
         assert_eq!(items, vec!["Uploads", "Mixes play again", "Icons are centred in their buttons"]);
         assert_eq!(more, 1);
+        // A changelog's section headings aren't items.
+        let (items, more) = summary(&parse("### Añadido\n- **Letras:** nuevas. Más.\n\n### Corregido\n- Un fallo."));
+        assert_eq!(items, vec!["Letras: nuevas", "Un fallo"]);
+        assert_eq!(more, 0);
     }
 }

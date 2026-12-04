@@ -35,6 +35,13 @@ window-what-changed = Estos son los cambios.
 window-dismiss = Cerrar
 window-all-notes = Ver todas las notas
 window-got-it = Entendido
+window-more-changes = { $count ->
+    [one] + 1 cambio más
+   *[other] + { $count } cambios más
+}
+window-notes-running = Tienes Eclipze { $version }.
+window-unreleased = En camino
+window-this-version = TU VERSIÓN
 window-installed-when-closed = La versión { $version } está lista. Se instalará al cerrar la aplicación.
 window-notes-status = Estás en la versión { $version }. { $step }
 window-package-instructions = Descarga el paquete nuevo e instálalo con sudo pacman -U.

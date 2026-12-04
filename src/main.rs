@@ -16,6 +16,7 @@ mod backdrop;
 mod backend;
 mod bidi;
 mod cache;
+mod changelog;
 mod canvas;
 mod deeplink;
 mod destination;

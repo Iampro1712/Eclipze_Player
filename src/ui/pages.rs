@@ -3396,7 +3396,7 @@ fn settings_updates(app: &mut App, ui: &mut Ui) {
             Some(State::Ready { version, .. } | State::Available { version, .. }) => (version.clone(), true),
             _ => (crate::update::current_version(), false),
         };
-        if let Some(md) = app.updater.as_ref().and_then(|u| u.notes(&notes_v)).filter(|_| !filtering()) {
+        if let Some(md) = crate::ui::notes::for_version(app, &notes_v).filter(|_| !filtering()) {
             divider(ui);
             let id = egui::Id::unique(("whats-new-open", &notes_v));
             let mut open = ui.data(|d| d.get_temp(id)).unwrap_or(ready);
@@ -3422,6 +3422,13 @@ fn settings_updates(app: &mut App, ui: &mut Ui) {
             }
             ui.add_space(12.0);
         }
+        // Every version's notes, from the changelog built into the app.
+        divider(ui);
+        setting_row(ui, tr!("settings-changelog"), Some(tr!("settings-changelog-desc")), |ui| {
+            if pill(ui, tr!("settings-changelog-open"), None, false).clicked() {
+                app.changelog_open = true;
+            }
+        });
     });
     if let Some(nightly) = channel {
         app.set_update_nightly(nightly);
