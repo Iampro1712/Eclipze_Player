@@ -439,6 +439,9 @@ settings-another-copy = Otra copia
 settings-another-copy-desc = Eclipze también está instalado desde { $kind }. Para quitar esa copia, ejecuta { $cmd }
 settings-whats-new = Novedades
 settings-whats-new-in = Novedades en { $version }
+settings-changelog = Historial de cambios
+settings-changelog-desc = Lo que trajo cada versión de Eclipze.
+settings-changelog-open = Ver
 
 ## About
 

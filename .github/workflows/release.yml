@@ -6,8 +6,9 @@ name: Release
 # Releases are written as drafts (with notes) and published here only once every
 # file is attached, so the app's updater, which reads the published releases, never
 # sees one without them. If no release exists yet, it is created here, published, with
-# every file at once and the notes in docs/releases/<tag>.md (GitHub's generated notes
-# when that file is missing). A published release becomes GitHub's latest
+# every file at once and the notes from the version's section of CHANGELOG.md (see
+# .github/scripts/release-notes.sh); a tag whose version has no section there fails
+# at the start, before anything is built. A published release becomes GitHub's latest
 # release, the one copies before 2.0.3 read, unless the repository variable
 # HOLD_LATEST is set: then 2.0.3 stays it, to bring 2.0.2 back to 0.x.
 #
@@ -57,6 +58,13 @@ jobs:
         run: |
           cargo_ver=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
           if [ "$NIGHTLY" != true ]; then
+            # A release needs its notes in CHANGELOG.md; better to know before building.
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              .github/scripts/release-notes.sh "$cargo_ver" > /dev/null || {
+                echo "::error file=CHANGELOG.md::No notes for $cargo_ver in CHANGELOG.md. Rename [Sin publicar] to [$cargo_ver] - <date> and tag again."
+                exit 1
+              }
+            fi
             echo "version=$cargo_ver" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -367,9 +375,9 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" files/* --clobber
             gh release edit "$GITHUB_REF_NAME" --draft=false --prerelease="$pre" --latest="$latest"
           else
-            notes="docs/releases/$GITHUB_REF_NAME.md"
-            if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
-            gh release create "$GITHUB_REF_NAME" files/* --title "Eclipze ${GITHUB_REF_NAME#v} para escritorio" "$@" \
+            # The notes: the version's section of CHANGELOG.md, plus where to download it.
+            .github/scripts/release-notes.sh "$GITHUB_REF_NAME" > notes.md
+            gh release create "$GITHUB_REF_NAME" files/* --title "Eclipze ${GITHUB_REF_NAME#v} para escritorio" --notes-file notes.md \
               --prerelease="$pre" --latest="$latest"
           fi
 

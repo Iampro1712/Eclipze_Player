@@ -827,6 +827,8 @@ pub struct App {
     update_seen: Option<String>,
     /// Release notes dialog (update ready, or "See all notes").
     notes_dialog: Option<notes::NotesDialog>,
+    /// Settings' changelog, every version's notes.
+    changelog_open: bool,
     /// Version whose "Updated to" card is showing, on the first launch after an update.
     whats_new: Option<String>,
     /// The welcome tour's card showing, by step (`tour.rs`).
@@ -1136,6 +1138,8 @@ impl App {
             update_announced: false,
             update_seen: get("update_seen"),
             notes_dialog: None,
+            // YTM_CHANGELOG=1 opens it at launch (for screenshots).
+            changelog_open: std::env::var_os("YTM_CHANGELOG").is_some(),
             // First launch of a newer version than last time: show what changed.
             // YTM_WHATS_NEW=1 shows the card for this version regardless.
             whats_new: {
@@ -1305,6 +1309,10 @@ impl App {
             Ok("history") => app.go(Page::Library(LibTab::History)),
             Ok("downloads") => app.go(Page::Library(LibTab::Downloads)),
             Ok("settings") => app.go(Page::Settings),
+            Ok("about") => {
+                app.go(Page::Settings);
+                app.settings_tab = pages::SettingsTab::About;
+            }
             Ok("transfer") => app.go(Page::Transfer),
             Ok("jam") => app.go(Page::Jam),
             Ok(p) if p.starts_with("album:") => app.go(Page::Album(p[6..].to_owned())),
@@ -2232,6 +2240,7 @@ impl eframe::App for App {
         hotkeys::capture_dialog(self, &ctx);
         notes::card(self, &ctx);
         notes::dialog(self, &ctx);
+        notes::history(self, &ctx);
         if let Some(url) = self.share_pending.take() { ctx.copy_text(url); }
         shell::suggestions(self, &ctx);
         recognize::inline(self, &ctx);
